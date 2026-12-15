@@ -1,4 +1,6 @@
-﻿import pytest
+﻿from datetime import datetime
+
+import pytest
 import requests
 import responses
 
@@ -8,8 +10,17 @@ URL = "http://api.test"
 PROFS = [{"id": "pr1", "nome": "Dra. Ana Souza"}]
 
 
+class _Relogio(datetime):
+    """Relógio fixo: a planilha de teste tem datas fixas, que não podem virar passado."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 12, 9, 10, 0, tzinfo=tz)
+
+
 @pytest.fixture(autouse=True)
 def _ambiente(tmp_path, monkeypatch):
+    monkeypatch.setattr(m, "datetime", _Relogio)
     monkeypatch.setattr(m, "PASTA_RELATORIOS", tmp_path / "rel")
     monkeypatch.setenv("API_KEY", "k")
     monkeypatch.setenv("API_URL", URL)
