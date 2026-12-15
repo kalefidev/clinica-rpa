@@ -2,6 +2,14 @@
 
 Projeto de demonstração: robô em Python que lê agendamentos de uma planilha `.xlsx` ou de um PDF, valida cada linha, envia para a API do [clinica-api](https://github.com/kalefidev/clinica-api) (criando o paciente quando precisa) e gera um relatório. Clínica e dados fictícios.
 
+![Execução real em modo de teste: 12 linhas lidas, 8 válidas e 4 recusadas com o motivo](docs/terminal.png)
+
+## O problema
+Agendamentos chegam numa planilha ou num PDF exportado de outro sistema, e alguém precisa digitar linha por linha no sistema da clínica. É lento, e erro de digitação (telefone sem DDD, data no passado, nome do profissional escrito diferente) só aparece depois.
+
+## A solução
+Um robô que roda sozinho todo dia: lê o arquivo, valida cada linha, cadastra o paciente se ele ainda não existe, marca a consulta pela API e entrega um relatório dizendo o que entrou e por que cada linha recusada falhou. Rodar o mesmo arquivo de novo não duplica nada.
+
 ## Stack
 Python 3.12 · openpyxl · pdfplumber · requests · python-dotenv · pytest, responses e fpdf2 nos testes.
 
@@ -61,6 +69,19 @@ schtasks /Create /SC DAILY /ST 07:00 /TN "clinica-rpa" /TR "\"C:\caminho\clinica
 
 ## Arquitetura
 Pipeline linear ler → validar → enviar → relatar. Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
+
+## Decisões e trade-offs
+- **Um módulo por passo:** cada um é testado isolado e `main.py` só liga as peças.
+- **Planilha e PDF devolvem o mesmo registro bruto:** quem normaliza é o validador, então um formato novo só precisa de um leitor.
+- **Idempotência pela API:** o paciente é reaproveitado pelo telefone e o agendamento repetido volta 409, que vira "horário já ocupado" no relatório.
+- **Uma linha ruim não para o lote:** cada falha entra no relatório com o motivo e o robô segue. O código de saída `2` fica só para erro fatal, que é o que o agendador precisa enxergar.
+- **Caminhos a partir do projeto:** `.env` e `relatorios/` não dependem da pasta de onde o robô é chamado, porque o Agendador de Tarefas do Windows inicia em outra pasta.
+
+## O que eu faria a seguir
+- Mandar o relatório por e-mail ou Slack ao fim de cada execução, em vez de só salvar o arquivo.
+- Ler os anexos direto de uma caixa de e-mail ou pasta compartilhada.
+- Tentar de novo com espera crescente quando a API estiver fora do ar, antes de desistir com erro fatal.
+- Rodar num contêiner agendado na nuvem, sem depender de uma máquina ligada.
 
 ## Ligação com o clinica-api
 O robô usa a API do [clinica-api](https://github.com/kalefidev/clinica-api): lista profissionais, busca ou cria o paciente por telefone e cria o agendamento. Escritas exigem o header `x-api-key` (`API_KEY` do `.env`).
